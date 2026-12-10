@@ -39,9 +39,9 @@ header{margin:0;min-height:30px}.info{margin:0;gap:6px}.hint{flex:1}.info button
 const c=document.getElementById('pitch'),g=c.getContext('2d'),scoreEl=document.getElementById('score'),timeEl=document.getElementById('time'),status=document.getElementById('status'),start=document.getElementById('start'),pad=document.getElementById('swipePad'),actionBtn=document.getElementById('actionButton'),actionLabel=document.getElementById('actionLabel'),actionHint=document.getElementById('actionHint'),powerDial=document.getElementById('powerDial'),powerValue=document.getElementById('powerValue');
 const W=100,H=160,goal=19,clamp=(n,a,b)=>Math.max(a,Math.min(b,n)),dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),rnd=(a,b)=>a+Math.random()*(b-a);let players=[],ball,active,score,remaining,running=false,ended=false,last=0,freeze=0,notice=0,ai=0,protect=0,tackleUntil=0,clock=0,tacticTimer=0,plans=new Map(),lastTackle=-10,tackles=[null,null],cameraY=40,attackTeam=-1,transitionAt=-10,runSide=1,marks=new Map(),run=null,pressers=[null,null];
 const base=[[50,151],[23,119],[50,125],[77,119],[50,90],[50,63]]; // 1-3-1-1, white attack toward y=0
-function reset(kick=0,preserve=false){let old=preserve?players:[];plans.clear();marks.clear();run=null;pressers=[null,null];tacticTimer=0;tackleUntil=0;tackles=[null,null];attackTeam=-1;transitionAt=-10;runSide=Math.random()<.5?-1:1;players=[];for(let t=0;t<2;t++)base.forEach(([x,y],i)=>players.push({t,i,x:t?100-x:x,y:t?160-y:y,bx:t?100-x:x,by:t?160-y:y,phase:Math.random()*6,moving:0,dir:t?1:-1,vx:0,vy:0,fx:0,fy:t?1:-1,recover:0,pace:rnd(.94,1.06),control:rnd(.88,1.12),runBias:rnd(-3,3),touchAt:-10,energy:old[t*6+i]?.energy??100,basePace:old[t*6+i]?.basePace??rnd(.95,1.05)}));ball={x:50,y:80,vx:0,vy:0,owner:null,from:null,target:null,kind:'loose',flight:0};active=players[5];kickoff(kick);}
+function reset(kick=0,preserve=false){let old=preserve?players:[];plans.clear();marks.clear();run=null;pressers=[null,null];tacticTimer=0;tackleUntil=0;tackles=[null,null];attackTeam=-1;transitionAt=-10;runSide=Math.random()<.5?-1:1;players=[];for(let t=0;t<2;t++)base.forEach(([x,y],i)=>players.push({t,i,x:t?100-x:x,y:t?160-y:y,bx:t?100-x:x,by:t?160-y:y,phase:Math.random()*6,moving:0,dir:t?1:-1,vx:0,vy:0,fx:0,fy:t?1:-1,recover:0,pace:old[t*6+i]?.pace??rnd(.94,1.06),control:old[t*6+i]?.control??rnd(.88,1.12),runBias:old[t*6+i]?.runBias??rnd(-3,3),touchAt:-10,energy:old[t*6+i]?.energy??100,basePace:old[t*6+i]?.basePace??rnd(.95,1.05)}));ball={x:50,y:80,vx:0,vy:0,owner:null,from:null,target:null,kind:'loose',flight:0};active=players[5];kickoff(kick);}
 function kickoff(t){cameraY=40;const p=players[t*6+5];p.x=50;p.y=80;own(p);freeze=.65;ai=.8;}
-function own(p){if(attackTeam!==p.t){run=null;attackTeam=p.t;transitionAt=clock;runSide=p.x<50?1:-1;}p.touchAt=clock;ball.owner=p;ball.x=p.x;ball.y=p.y;ball.vx=ball.vy=0;ball.kind='held';ball.target=null;ball.from=null;ball.flight=0;ball.z=0;ball.vz=0;ball.contactLock=0;ball.blocked=null;ball.blockedUntil=0;protect=.35;tacticTimer=0;if(p.t===0&&p.i!==0)active=p;}
+function own(p){if(attackTeam!==p.t){run=null;attackTeam=p.t;transitionAt=clock;runSide=p.x<50?1:-1;}p.touchAt=clock;ball.owner=p;ball.x=p.x;ball.y=p.y;ball.vx=ball.vy=0;ball.kind='held';ball.target=null;ball.from=null;ball.flight=0;ball.z=0;ball.vz=0;ball.contactLock=0;ball.blocked=null;ball.blockedUntil=0;protect=p.t===0?.72:.35;tacticTimer=0;if(p.t===0&&p.i!==0)active=p;}
 function msg(s,d=1.5){status.textContent=s;notice=d;}
 function restart(){score=[0,0];remaining=90;ended=false;running=false;clock=0;tackleUntil=0;lastTackle=-10;reset();start.textContent='Play';msg('Press Play to start',999);hud();}
 function hud(){scoreEl.textContent=score.join(' – ');let n=Math.ceil(remaining);timeEl.textContent=Math.floor(n/60)+':'+String(n%60).padStart(2,'0');}
@@ -83,7 +83,7 @@ function supportPlan(p,focus,attacking,claimed){
  if(attacking&&p.i===5){hy=clamp(focus.y+dir*(counter?32:25),9,151);hx=clamp(50-runSide*19+p.runBias,12,88);}
  if(attacking&&(p.i===1||p.i===3)&&((p.bx<50&&focus.x<50)||(p.bx>50&&focus.x>50))){hx=p.bx<50?10:90;hy=clamp(focus.y+dir*(counter?12:-4),12,148);}
  if(!attacking&&defender){let goalY=p.t?0:160;hy=clamp(hy*.6+(focus.y+(goalY-focus.y)*.43)*.4,10,150);}
- let mark=!attacking?marks.get(p):null;if(mark){let gy=p.t?0:160,dx=50-mark.x,dy=gy-mark.y,d=Math.hypot(dx,dy)||1;hx=clamp(mark.x+dx/d*5.5,7,93);hy=clamp(mark.y+dy/d*5.5,8,152);}
+ let mark=!attacking?marks.get(p):null;if(mark){let gy=p.t?0:160,dx=50-mark.x,dy=gy-mark.y,d=Math.hypot(dx,dy)||1;let buffer=p.t===1?8:5.5;hx=clamp(mark.x+dx/d*buffer,7,93);hy=clamp(mark.y+dy/d*buffer,8,152);}
  if(attacking&&run&&run.p===p&&clock<run.until){hx=clamp(run.x,8,92);hy=clamp(run.y,8,152);}
  let best={x:hx,y:hy},bestScore=-Infinity;
  for(const ox of [-18,-9,0,9,18])for(const oy of [-14,0,14]){
@@ -91,7 +91,7 @@ function supportPlan(p,focus,attacking,claimed){
   for(const v of claimed)team=Math.min(team,dist(q,v));
   let d=dist(q,focus),cost=Math.hypot(x-hx,y-hy),value;
   if(attacking){value=Math.min(opp,24)*.75+Math.min(team,22)*.65+laneClear(p.t,focus,q)*.65-Math.abs(d-(defender?30:25))*.25-cost*.55+(counter&&!defender?clamp((y-focus.y)*dir,-20,30)*.25:0);}
-  else{value=Math.min(team,20)*.65-cost*(mark?1.4:.9)-Math.abs(x-hx)*.15;if(mark){value-=Math.abs(dist(q,mark)-6)*.60;if((y-mark.y)*dir>0)value-=12;}else if(defender&&(y-focus.y)*dir>0)value-=25;}
+  else{value=Math.min(team,20)*.65-cost*(mark?1.4:.9)-Math.abs(x-hx)*.15;if(mark){value-=Math.abs(dist(q,mark)-(p.t===1?9:6))*.60;if((y-mark.y)*dir>0)value-=12;}else if(defender&&(y-focus.y)*dir>0)value-=25;}
   value-=dist(p,q)*.08;if(team<8)value-=(8-team)*2.8;
   if(value>bestScore){bestScore=value;best=q;}
  }return best;
@@ -193,8 +193,8 @@ function cpuDecision(p){
  let distance=shotDistance(p),pressure=nearestGap(0,p.x,p.y),keeper=players[0];
  let goalLane=Math.max(...[37,50,63].map(x=>laneClear(1,p,{x,y:160})));
  let chance=clamp((61-distance)/42,0,1)+goalLane*.025+(pressure>8?.12:0);
- if(inShotRange(p)&&distance<45&&chance>.45&&(distance<25||goalLane>4)){
-  let power=clamp((Math.sqrt(2*SHOT_FRICTION*(distance+15))-39)/71,.40,.98);
+ if(inShotRange(p)&&distance<38&&chance>.55&&(distance<25||goalLane>4)){
+  let power=clamp((Math.sqrt(2*SHOT_FRICTION*(distance+10))-39)/71,.40,.92);
   shoot(p,power,0,distance<22&&keeper.y<146&&Math.random()<.22);ai=.9;return;
  }
  let best=null,quality=-Infinity;
@@ -204,16 +204,16 @@ function cpuDecision(p){
   if(progress<-12&&pressure>7)value-=15;
   if(value>quality){best=q;quality=value;}
  }
- if(best&&(quality>17||pressure<6&&quality>4)){
+ if(best&&(quality>20||pressure<6&&quality>7)){
   let lane=laneClear(1,p,best),d=dist(p,best),style=lane<4&&d>30?'loft':best.y-p.y>20?'through':d<19?'short':'ground';
   passTarget(p,best,style,.65);ai=.8;
  }else ai=.40;
 }
 function step(dt){if(!running||ended)return;clock+=dt;if(freeze>0){freeze-=dt;return;}remaining=Math.max(0,remaining-dt);if(remaining<=0){running=false;ended=true;start.textContent='Play again';msg(score[0]>score[1]?'Full time · You win':score[0]<score[1]?'Full time · CPU wins':'Full time · Draw',999);hud();return;}notice-=dt;if(notice<=0)status.textContent=ball.owner?(ball.owner.t===0?'Your possession':'CPU possession'):'Loose ball';protect=Math.max(0,protect-dt);ai-=dt;
-let owner=ball.owner;let focus=owner||ball;let chase=[stablePresser(0,focus),stablePresser(1,focus)];if(owner&&owner.t===0&&owner.i!==0&&!tackles[1]&&protect<=0){let q=chase[1],bp=ballPoint(owner);if(dist(q,bp)<5.6&&q.recover<=clock)startTackle(q,owner);}tacticTimer-=dt;if(tacticTimer<=0){tacticTimer=.22;plans.clear();marks.clear();if(owner){assignMarks(1-owner.t,owner,chase[1-owner.t]);}for(let t=0;t<2;t++){let claimed=[];for(let i of [5,4,2,1,3]){let p=players[t*6+i];if(p===owner){plans.set(p,dribblePlan(p));continue;}if((!owner||owner.t!==t)&&p===chase[t])continue;let q=supportPlan(p,focus,!!owner&&owner.t===t,claimed);plans.set(p,q);claimed.push(q);}}}if(owner&&owner.t===0&&owner.i!==0)active=owner;else if(ball.target&&ball.target.t===0)active=ball.target;else active=tackles[0]&&!tackles[0].resolved?tackles[0].p:chase[0];
+let owner=ball.owner;let focus=owner||ball;let chase=[stablePresser(0,focus),stablePresser(1,focus)];if(owner&&owner.t===0&&owner.i!==0&&!tackles[1]&&protect<=0){let q=chase[1],bp=ballPoint(owner);if(dist(q,bp)<4.3&&q.recover<=clock&&clock-owner.touchAt>.85)startTackle(q,owner);}tacticTimer-=dt;if(tacticTimer<=0){tacticTimer=.22;plans.clear();marks.clear();if(owner){assignMarks(1-owner.t,owner,chase[1-owner.t]);}for(let t=0;t<2;t++){let claimed=[];for(let i of [5,4,2,1,3]){let p=players[t*6+i];if(p===owner){plans.set(p,dribblePlan(p));continue;}if((!owner||owner.t!==t)&&p===chase[t])continue;let q=supportPlan(p,focus,!!owner&&owner.t===t,claimed);plans.set(p,q);claimed.push(q);}}}if(owner&&owner.t===0&&owner.i!==0)active=owner;else if(ball.target&&ball.target.t===0)active=ball.target;else active=tackles[0]&&!tackles[0].resolved?tackles[0].p:chase[0];
 for(let p of players){let toward=p.t?1:-1;if(p.i===0){let gy=p.t?7:153;let danger=p.t?focus.y<27:focus.y>133;let incoming=!owner&&ball.kind==='shot'&&(p.t?ball.vy<0:ball.vy>0);let kx=focus.x;if(incoming&&Math.abs(ball.vy)>1){let eta=(gy-ball.y)/ball.vy;if(eta>=0)kx=ball.x+ball.vx*eta;}move(p,clamp(kx,50-goal+2,50+goal-2),incoming?gy:(danger?clamp(focus.y,gy-5,gy+5):gy),dt,incoming?7:15);continue;}
-if(p===owner){let q=plans.get(p)||dribblePlan(p);let gap=nearestGap(1-p.t,p.x,p.y);move(p,q.x,q.y,dt,(gap<7?14.5:17.8)*(clock-p.touchAt<.16?.8:1));continue;}if(tackleMovement(p,dt))continue;if(p.recover>clock){p.moving=0;p.vx=p.vy=0;p.energy=clamp(p.energy+dt*.7,35,100);continue;}
-if((!owner||owner.t!==p.t)&&p===chase[p.t]&&(!ball.target||ball.target.t!==p.t||p===ball.target)){let q=owner?defensivePosition(p,owner):{x:clamp(ball.x+ball.vx*.12,3,97),y:clamp(ball.y+ball.vy*.12,2,158)};move(p,q.x,q.y,dt,owner?(dist(p,q)<6?12:20):21);continue;}
+if(p===owner){let q=plans.get(p)||dribblePlan(p);let gap=nearestGap(1-p.t,p.x,p.y);move(p,q.x,q.y,dt,(p.t===0?(gap<7?16:19):(gap<7?14.5:17.8))*(clock-p.touchAt<.16?.8:1));continue;}if(tackleMovement(p,dt))continue;if(p.recover>clock){p.moving=0;p.vx=p.vy=0;p.energy=clamp(p.energy+dt*.7,35,100);continue;}
+if((!owner||owner.t!==p.t)&&p===chase[p.t]&&(!ball.target||ball.target.t!==p.t||p===ball.target)){let q=owner?defensivePosition(p,owner):{x:clamp(ball.x+ball.vx*.12,3,97),y:clamp(ball.y+ball.vy*.12,2,158)};move(p,q.x,q.y,dt,owner?(dist(p,q)<6?12:p.t===1?17:20):21);continue;}
 if(!owner&&p===ball.target){let eta=Math.min(.28,dist(p,ball)/75);move(p,clamp(ball.x+ball.vx*eta,3,97),clamp(ball.y+ball.vy*eta,2,158),dt,21);continue;}
 let q=plans.get(p)||{x:p.bx,y:p.by};let counter=owner&&owner.t===p.t&&clock-transitionAt<3.1,breaking=run&&run.p===p&&clock<run.until&&attackTeam===p.t;move(p,q.x,q.y,dt,breaking?22:counter&&p.i>=4?20:15);}separateTeammates();
 if(owner){let bp=ballPoint(owner);ball.x=bp.x;ball.y=bp.y;if(owner.i===0&&ai<=0){let q=players.filter(p=>p.t===owner.t&&p.i!==0).sort((a,b)=>(laneClear(owner.t,owner,b)-laneClear(owner.t,owner,a))*1.4+dist(owner,a)-dist(owner,b))[0];passTarget(owner,q);ai=.65;}else if(owner.t===1&&ai<=0){cpuDecision(owner);}
